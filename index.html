@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Lantern Festival for Drishti</title>
+<style>
+  :root{
+    --sky-top: #020617;
+    --sky-mid: #071126;
+    --sky-bottom: #0b1b2b;
+    --sand: #0f0a06;
+    --accent: #ffb86b;
+    --glass: rgba(255,200,150,0.07);
+    --panel-bg: rgba(0,0,0,0.45);
+  }
+
+  html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, sans-serif;background:#000;color:#fff;overflow-y:auto;}
+  .instructions{
+    position:fixed;left:16px;top:16px;z-index:9999;
+    background:var(--panel-bg);backdrop-filter:blur(6px);padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);
+    font-size:13px;
+  }
+  .instructions h3{margin:0 0 6px 0;font-size:14px}
+  .instructions p{margin:0;font-size:12px;opacity:0.95}
+
+  /* page container is very tall so you can scroll to see lanterns */
+  .sky {
+    position:relative;
+    width:100%;
+    min-height:3200px; /* tall sky to scroll through */
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 50%, var(--sky-bottom) 100%);
+    overflow:hidden;
+  }
+
+  /* stars using pseudo elements and a small canvas */
+  #star-canvas { position:fixed; left:0; top:0; width:100%; height:100%; z-index:1; pointer-events:none; }
+
+  /* moon */
+  .moon {
+    position:fixed; right:8%; top:6%;
+    width:120px;height:120px;border-radius:50%;
+    background: radial-gradient(circle at 30% 30%, #fff 0%, #f2f6ff 20%, #dfe9ff 40%, transparent 60%);
+    box-shadow:0 0 40px rgba(255,240,200,0.12), inset -8px -6px 30px rgba(0,0,0,0.15); z-index:2;
+    opacity:0.95;
+  }
+
+  /* skyline / dunes */
+  .horizon {
+    position:fixed; left:0; right:0; bottom:0; height:140px; z-index:3;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 60%),
+      radial-gradient(1200px 200px at 10% 70%, rgba(12,8,6,0.4), transparent 30%),
+      radial-gradient(1100px 220px at 80% 80%, rgba(12,8,6,0.25), transparent 35%),
+      linear-gradient(90deg, rgba(10,6,3,0.95) 0%, rgba(6,4,2,0.95) 100%);
+    clip-path: polygon(0 50%, 8% 40%, 14% 52%, 24% 42%, 36% 48%, 50% 36%, 62% 52%, 74% 44%, 88% 50%, 100% 40%, 100% 100%, 0 100%);
+    border-top:1px solid rgba(255,255,255,0.02);
+  }
+
+  /* silhouette of minarets/arches for middle-east flavor */
+  .silhouette {
+    position:fixed; left:0; bottom:72px; width:100%; height:160px; z-index:4; pointer-events:none;
+    background-image: linear-gradient(180deg, rgba(0,0,0,0.0), rgba(0,0,0,0.6));
+    mask-image: linear-gradient(black, black 50%, transparent 100%);
+  }
+  .silhouette svg{ width:100%; height:100%; display:block; opacity:0.95; transform:translateY(18px); }
+
+  /* Controls panel at bottom-left */
+  .panel {
+    position:fixed; left:16px; bottom:16px; z-index:9998;
+    background:var(--panel-bg); padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.04);
+    width:260px;box-shadow:0 8px 30px rgba(2,6,12,0.6);
+  }
+  .panel h4{margin:0 0 8px 0;font-size:14px}
+  .row{display:flex;gap:8px;align-items:center}
+  input[type="text"]{flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:#fff;font-size:13px}
+  button{padding:8px 10px;border-radius:8px;border:0;background:linear-gradient(90deg,#ffb86b,#ff8a6b);color:#27180f;font-weight:600;cursor:pointer}
+  small{display:block;opacity:0.8;margin-top:6px;font-size:11px}
+
+  /* lantern container (in document flow so scrolling shows them) */
+  .lanterns {
+    position:absolute; left:0; right:0; top:0; bottom:0; z-index:5; pointer-events:none;
+  }
+
+  /* individual lantern */
+  .lantern {
+    position:absolute;
+    width:48px; height:80px;
+    transform-origin:center bottom;
+    pointer-events:auto; /* allow interact */
+    user-select:none;
+  }
+
+  /* stylized lantern - simple CSS shape */
+  .lantern .glow {
+    position:absolute; left:50%; transform:translateX(-50%); bottom:14px;
+    width:34px;height:44px;border-radius:16px 16px 10px 10px;
+    background:linear-gradient(180deg, rgba(255,190,110,0.95), rgba(255,140,70,0.95));
+    box-shadow:0 0 14px rgba(255,170,90,0.8), 0 10px 30px rgba(0,0,0,0.25) inset;
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:#2b1206;padding:6px;text-align:center;
+  }
+  .lantern .frame {
+    position:absolute; left:50%; transform:translateX(-50%); bottom:6px;
+    width:40px;height:52px;border-radius:6px;border:2px solid rgba(0,0,0,0.12);
+    box-shadow:inset 0 -6px 14px rgba(0,0,0,0.08);
+  }
+  .lantern .rope {
+    position:absolute; left:50%; transform:translateX(-50%); bottom:0;
+    width:2px;height:18px;background:linear-gradient(180deg,#b47b4a,#6c3b26);
+  }
+
+  /* float & sway animation */
+  @keyframes floatUp {
+    from { transform: translateY(0) rotate(0.5deg); opacity:1; }
+    to   { transform: translateY(-120vh) rotate(-0.5deg); opacity:0.85; }
+  }
+  @keyframes sway {
+    0% { transform: translateX(0) rotate(-1deg); }
+    50% { transform: translateX(6px) rotate(1deg); }
+    100% { transform: translateX(0) rotate(-1deg); }
+  }
+  .lantern.sway { animation: sway 4s ease-in-out infinite; }
+
+  /* message tooltip */
+  .tooltip {
+    position:absolute; left:50%; transform:translateX(-50%); bottom:98px;
+    background:rgba(0,0,0,0.6); padding:8px 10px;border-radius:8px;font-size:12px;white-space:nowrap;
+    border:1px solid rgba(255,255,255,0.04); pointer-events:none; opacity:0; transition:opacity .2s;
+  }
+  .lantern:hover .tooltip{ opacity:1; }
+
+  /* release hint */
+  .hint {
+    position:fixed; right:16px; bottom:16px; z-index:9999; background:var(--panel-bg); padding:10px;border-radius:10px;
+    border:1px solid rgba(255,255,255,0.03); font-size:13px;
+  }
+
+  /* responsiveness */
+  @media (max-width:520px){
+    .panel{ width:calc(100% - 40px); left:20px; right:20px; }
+    .instructions{ display:none; }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="instructions">
+  <h3>Lantern Festival ✨</h3>
+  <p>Click anywhere on the sky to place a lantern, or type a short message and press <strong>Release Lantern</strong>.</p>
+  <p>Scroll up to watch lanterns drift across the whole night sky.</p>
+</div>
+
+<div class="moon" aria-hidden="true"></div>
+
+<canvas id="star-canvas"></canvas>
+
+<div class="sky" id="sky" tabindex="0">
+  <div class="lanterns" id="lanterns"></div>
+</div>
+
+<div class="silhouette" aria-hidden="true">
+  <!-- simple SVG skyline with domes/minarets -->
+  <svg viewBox="0 0 1400 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,140 C40,120 80,130 120,110 C160,90 200,120 260,110 C320,100 360,140 420,120 C480,100 540,140 600,120 C660,100 720,140 780,120 C840,100 900,120 960,110 C1020,100 1080,140 1140,120 C1200,100 1260,130 1320,110 C1360,100 1400,130 1400,140 L1400,200 L0,200 Z" fill="rgba(8,6,6,0.95)"/>
+    <!-- minarets -->
+    <g fill="rgba(255,255,255,0.03)">
+      <rect x="90" y="30" width="12" height="110" rx="6"/>
+      <rect x="270" y="30" width="10" height="110" rx="4"/>
+      <rect x="470" y="15" width="14" height="125" rx="7"/>
+      <rect x="680" y="35" width="12" height="105" rx="6"/>
+      <rect x="920" y="20" width="14" height="120" rx="7"/>
+      <rect x="1160" y="30" width="10" height="110" rx="4"/>
+    </g>
+  </svg>
+</div>
+
+<div class="horizon" aria-hidden="true"></div>
+
+<div class="panel" id="panel">
+  <h4>Release a Lantern</h4>
+  <div style="margin-bottom:8px" class="row">
+    <input id="msg" type="text" maxlength="80" placeholder="Your short message (e.g. For Drishti 🌙)" />
+    <button id="releaseBtn">Release</button>
+  </div>
+  <div style="margin-bottom:6px" class="row">
+    <button id="clearBtn" style="flex:1;background:transparent;border:1px solid rgba(255,255,255,0.06);color:#fff;font-weight:500">Clear All</button>
+  </div>
+  <small>Tip: Click anywhere on the sky to place lantern that will rise from that spot.</small>
+</div>
+
+<div class="hint">Click sky to place lantern • Hover a lantern to read message</div>
+
+<script>
+/*
+  Lantern Festival page
+  - Click sky to place a lantern
+  - Type message and press Release to drop centered lantern
+  - Lanterns animate upward and saved in localStorage
+  - Hover to show message
+*/
+
+const lanternsEl = document.getElementById('lanterns');
+const sky = document.getElementById('sky');
+const releaseBtn = document.getElementById('releaseBtn');
+const msgInput = document.getElementById('msg');
+const clearBtn = document.getElementById('clearBtn');
+
+const STORAGE_KEY = 'lanterns_v1_drishti';
+
+// helper to pick random
+function rand(min, max){ return Math.random()*(max-min)+min; }
+
+// create lantern DOM and animate
+function createLanternObj({id, x = 50, y = null, message = '', speed = null, colorSeed = null, createdAt = Date.now()}){
+  // y is pixel from bottom of document where lantern starts. if null, start near viewport bottom.
+  const containerRect = document.documentElement.getBoundingClientRect();
+  const pageHeight = Math.max(document.body.scrollHeight, window.innerHeight*2);
+  if (y === null) {
+    // start 40px above bottom of current viewport scroll
+    const viewportBottom = window.scrollY + window.innerHeight;
+    y = viewportBottom - 100 + rand(-20,20);
+  }
+
+  // speed controls duration; higher speed -> shorter time to top
+  if (!speed) speed = rand(22, 50); // seconds to travel full screen (approx)
+
+  // create element
+  const el = document.createElement('div');
+  el.className = 'lantern sway';
+  el.style.left = (x)+'px';
+  el.style.top = (y) + 'px';
+  el.dataset.id = id;
+  el.dataset.message = message || '';
+
+  // inner markup
+  el.innerHTML = `
+    <div class="tooltip">${escapeHtml(message || '')}</div>
+    <div class="glow" aria-hidden="true">${''}</div>
+    <div class="frame" aria-hidden="true"></div>
+    <div class="rope" aria-hidden="true"></div>
+  `;
+
+  // slight size/color variation using color seed
+  const hue = colorSeed ?? Math.floor(rand(20, 45));
+  el.querySelector('.glow').style.background = `linear-gradient(180deg, hsla(${hue},88%,66%,0.98), hsla(${hue-15},88%,52%,0.95))`;
+  el.style.zIndex = 600 + Math.floor(rand(0,1000));
+
+  // make the element clickable/hoverable
+  el.addEventListener('mouseenter', () => {
+    // bring tooltip up
+    const tt = el.querySelector('.tooltip');
+    if (tt) tt.style.opacity = 1;
+  });
+
+  el.addEventListener('mouseleave', () => {
+    const tt = el.querySelector('.tooltip');
+    if (tt) tt.style.opacity = 0;
+  });
+
+  // allow click to show message in a modal-like alert (friendly)
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const m = el.dataset.message || '';
+    if (m.trim().length) {
+      // small custom popup
+      showPopup(m);
+    } else {
+      showPopup('A silent wish ✨');
+    }
+  });
+
+  lanternsEl.appendChild(el);
+
+  // animate upwards using JS/transform: we'll set CSS transition via requestAnimationFrame
+  animateLantern(el, speed);
+
+  return el;
+}
+
+function animateLantern(el, speedSec){
+  // speedSec is seconds to move about document height + extra
+  // compute distance: from current top to -200px (above viewport)
+  const startTop = parseFloat(el.style.top);
+  const targetTop = -350; // far above
+  const distance = startTop - targetTop;
+  const startTime = performance.now();
+  const duration = speedSec * 1000;
+
+  // add gentle horizontal drift amplitude
+  const driftAmp = rand(20, 90);
+  const driftFreq = rand(8000, 16000);
+
+  // also slowly reduce opacity near top
+  function frame(now){
+    const t = Math.min(1, (now - startTime) / duration);
+    // easing - easeOutQuad
+    const eased = 1 - (1 - t) * (1 - t);
+    const currentTop = startTop + (targetTop - startTop) * eased;
+    const driftX = Math.sin((now/1000) * (2*Math.PI / (driftFreq/1000))) * driftAmp * Math.sin(eased * Math.PI);
+    el.style.top = currentTop + 'px';
+    // apply horizontal micro shift via transform
+    el.style.transform = `translateX(${driftX}px) rotate(${Math.sin(now/500 + (el.dataset.id||0)) * 1.2}deg)`;
+
+    // fade out near top
+    if (t > 0.9) {
+      el.style.opacity = String(1 - (t - 0.9) * 10);
+    }
+
+    if (t < 1) {
+      el._raf = requestAnimationFrame(frame);
+    } else {
+      // remove after animation finishes
+      try { el.remove(); } catch(e){}
+      // also remove from storage
+      removeLanternFromStorage(el.dataset.id);
+    }
+  }
+  el._raf = requestAnimationFrame(frame);
+}
+
+/* storage */
+function loadLanterns(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  }catch(e){ return []; }
+}
+function saveLanterns(list){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+function addLanternToStorage(item){
+  const list = loadLanterns();
+  list.push(item);
+  saveLanterns(list);
+}
+function removeLanternFromStorage(id){
+  const list = loadLanterns().filter(l => l.id !== id);
+  saveLanterns(list);
+}
+
+/* create new lantern data and DOM */
+function releaseLanternAt(xPx, startYPx, message){
+  // create id
+  const id = 'l_' + Date.now().toString(36) + '_' + Math.floor(Math.random()*9999);
+  const colorSeed = Math.floor(rand(20,55));
+  const item = { id, x: xPx, y: startYPx, message, speed: rand(26, 46), colorSeed, createdAt: Date.now() };
+  addLanternToStorage(item);
+  createLanternObj(item);
+}
+
+/* show simple popup for clicked messages */
+function showPopup(text){
+  const popup = document.createElement('div');
+  popup.style.position = 'fixed';
+  popup.style.left = '50%';
+  popup.style.top = '18%';
+  popup.style.transform = 'translateX(-50%)';
+  popup.style.padding = '14px 18px';
+  popup.style.background = 'rgba(2,6,10,0.86)';
+  popup.style.border = '1px solid rgba(255,255,255,0.05)';
+  popup.style.borderRadius = '10px';
+  popup.style.zIndex = 10000;
+  popup.style.boxShadow = '0 12px 40px rgba(0,0,0,0.6)';
+  popup.style.maxWidth = '80%';
+  popup.style.fontSize = '15px';
+  popup.style.textAlign = 'center';
+  popup.innerText = text;
+  document.body.appendChild(popup);
+  setTimeout(()=>popup.style.opacity = '1',20);
+  setTimeout(()=>{ popup.style.transition = 'opacity .35s'; popup.style.opacity = '0'; }, 2200);
+  setTimeout(()=>popup.remove(), 2600);
+}
+
+/* Escape HTML for messages */
+function escapeHtml(s){
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* Place on click */
+sky.addEventListener('click', function(ev){
+  // compute x relative to document
+  const xPx = ev.pageX;
+  // start y a little above click (so you see it originate where clicked)
+  const yPx = ev.pageY;
+  const message = msgInput.value.trim();
+  releaseLanternAt(xPx, yPx, message);
+});
+
+/* Release button centered on viewport bottom */
+releaseBtn.addEventListener('click', () => {
+  const message = msgInput.value.trim();
+  // start near bottom center of current viewport
+  const xPx = window.innerWidth/2 + window.scrollX;
+  const yPx = window.scrollY + window.innerHeight - 110;
+  releaseLanternAt(xPx, yPx, message);
+  msgInput.value = '';
+});
+
+/* Clear all */
+clearBtn.addEventListener('click', () => {
+  if (!confirm('Clear all lanterns from the sky?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  // remove DOM elements
+  const nodes = Array.from(lanternsEl.children);
+  nodes.forEach(n => {
+    cancelAnimationFrame(n._raf);
+    n.remove();
+  });
+});
+
+/* Load persisted lanterns on start: but we start them slightly offset so they don't jump to top immediately */
+function initFromStorage(){
+  const list = loadLanterns();
+  if (!list.length) return;
+  list.forEach(item => {
+    // for older stored items maybe they'd have started lower; keep them but randomize slight startY so they ascend gradually
+    const y = item.y ?? (window.scrollY + window.innerHeight - 100 + rand(-40,40));
+    createLanternObj({ ...item, y });
+  });
+}
+
+/* small starfield using canvas for atmosphere */
+(function createStarField(){
+  const canvas = document.getElementById('star-canvas');
+  const ctx = canvas.getContext('2d');
+  function resize(){
+    canvas.width = window.innerWidth * devicePixelRatio;
+    canvas.height = window.innerHeight * devicePixelRatio;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    draw();
+  }
+  const stars = [];
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    // create star positions once
+    if (stars.length === 0){
+      const count = Math.floor((window.innerWidth * window.innerHeight)/8000);
+      for(let i=0;i<count;i++){
+        stars.push({
+          x: Math.random()*window.innerWidth,
+          y: Math.random()*window.innerHeight,
+          r: Math.random()*1.6 + 0.2,
+          a: Math.random()*0.9 + 0.1,
+          tw: Math.random()*2000 + 800
+        });
+      }
+    }
+    // gradient backdrop bloom
+    const g = ctx.createLinearGradient(0,0,0,window.innerHeight);
+    g.addColorStop(0, 'rgba(255,255,255,0.02)');
+    g.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,window.innerWidth,window.innerHeight);
+
+    const t = performance.now();
+    for(const s of stars){
+      const twinkle = (Math.sin((t% s.tw)/s.tw * Math.PI * 2) + 1)/2; // 0..1
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,255,245,${s.a * (0.6 + 0.4*twinkle)})`;
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  window.addEventListener('resize', ()=>{ stars.length=0; resize(); });
+  resize();
+  // animate twinkle
+  (function anim(){ draw(); requestAnimationFrame(anim); })();
+})();
+
+/* load stored lanterns when ready */
+window.addEventListener('load', initFromStorage);
+
+</script>
+</body>
+</html>
